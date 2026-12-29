@@ -296,7 +296,10 @@ class RunService:
             run.status, run.started_at = "running", now()
             dataset = db.get(Dataset, run.dataset_id)
             old = db.get(Run, run.parent_run_id) if run.parent_run_id else None
-            parent = {"question": old.question, "spec": old.spec, "headline": old.headline} if old else None
+            parent = {"question": old.question, "spec": old.spec, "headline": old.headline, "specs": []} if old else None
+            while old:
+                parent["specs"].append(old.spec)
+                old = db.get(Run, old.parent_run_id) if old.parent_run_id else None
         path = self.data_dir / dataset.storage_key
         data = path.read_bytes()
         if digest(data) != dataset.sha256:

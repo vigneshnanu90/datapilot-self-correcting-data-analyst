@@ -78,11 +78,24 @@ Question: Which category dropped most in September vs August, and which region d
 
 Answer from a run with simulated agent replies. The script, checks and charts are real:
 
-> **Electronics fell 32.67%.** Electronics had the largest revenue decline: 7,500 in August 2026 to 5,050 in September 2026, down 2,450 (32.67%). By region, South accounted for 2,250 of the 2,450 decline (91.84%). By product, Earbuds X2 accounted for 1,250 of the 2,450 decline (51.02%). These shares show where the change happened, not why. Amounts use the units of the file. Suggested next question: Which product in Electronics had the biggest revenue drop in September 2026 vs August 2026?
+> **Electronics fell 32.67%.** Electronics had the largest revenue decline: 7,500 in August 2026 to 5,050 in September 2026, down 2,450 (32.67%). By region, South accounted for 2,250 of the 2,450 decline (91.84%). By product, Earbuds X2 accounted for 1,250 of the 2,450 decline (51.02%). These shares show where the change happened, not why. Amounts use the units of the file. Suggested next question: Which product in Electronics had the biggest increase in average discount in September 2026 vs August 2026?
 
 Files: two PNG charts and analysis.py. On the way, the Executor reported a KeyError and the Reviewer returned a result with values in the wrong category. The Coder fixed both.
 
+A second made-up file, [shop_orders.csv](tests/product/fixtures/shop_orders.csv), has other columns, months and a currency. Its [expected answers](tests/product/fixtures/shop_orders_expected.json) are added up without application code.
+
+## Live test
+
+One analysis was run with a real model, gpt-6-luna, on made-up data on 2026-12-29:
+
+- Three model calls: Planner, Coder and Reviewer. Cost: about USD 0.003.
+- The generated script ran in the Docker sandbox and the report was approved.
+- All six values worked out beforehand were correct.
+- Running the saved analysis.py again gave the same 18 values.
+
+The run had no error, so it does not show self-correction with a real model. Self-correction is tested with simulated agent replies and real errors in Docker.
+
 ## Known limits
 
-No live model has been used yet, so the quality of real model answers is unproven. See [limitations](docs/limitations.md).
+A single live run does not show how reliable the answers are in general. See [limitations](docs/limitations.md).
 <!-- /public-overview -->

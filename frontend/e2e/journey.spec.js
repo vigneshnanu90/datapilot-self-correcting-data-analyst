@@ -62,11 +62,11 @@ test('upload, self-correction, report, acceptance and follow-up',async({page})=>
 
  await page.emulateMedia({reducedMotion:'reduce'})
  await page.getByRole('button',{name:'Ask a follow-up'}).click()
- await expect(page.getByLabel('Business question')).toHaveValue(/^Which product in Electronics had the biggest revenue drop/)
+ await expect(page.getByLabel('Business question')).toHaveValue(/^Which product in Electronics had the biggest increase in average discount/)
  await expect(page.locator('.dropzone')).toContainText('Already uploaded')
  for(const [name,width,height] of sizes){await page.setViewportSize({width,height});expect(await fits(page)).toBe(true);await shot(page,name+'-follow-up')}
  await page.getByRole('button',{name:'Run analysis'}).click()
- await expect(page.getByRole('heading',{name:/^Earbuds X2 fell 35.71%/})).toBeVisible({timeout:200000})
+ await expect(page.getByRole('heading',{name:'Earbuds X2 rose by 0.025.'})).toBeVisible({timeout:200000})
  expect(problems).toEqual([])
 })
 
@@ -77,11 +77,14 @@ test('failed, refused and missing runs never show a report',async({page})=>{
  await (await ask(page,'Give me a forecast for next year')).click()
  await expect(page.getByRole('heading',{name:'Run stopped'})).toBeVisible({timeout:40000})
  await expect(page.locator('main')).toContainText('Forecasts are not possible')
+ await shot(page,'desktop-refused')
  await page.waitForTimeout(3000)
  await expect(page.locator('main.report')).toHaveCount(0)
  await (await ask(page,'Endless errors for each category in September vs August by region')).click()
  await expect(page.getByRole('heading',{name:'Run stopped'})).toBeVisible({timeout:200000})
  await expect(page.locator('main')).toContainText('all 12 messages')
+ for(const [name,width,height] of sizes){await page.setViewportSize({width,height});expect(await fits(page)).toBe(true);await shot(page,name+'-failed')}
+ await page.setViewportSize({width:1440,height:900})
  await expect(page.locator('main')).not.toContainText('28.8%')
  const run=await ask(page,question,{name:'bad.csv',mimeType:'text/csv',buffer:Buffer.from('a,b\nx,y\n')})
  await run.click()

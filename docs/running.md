@@ -37,6 +37,16 @@ Start the database first. The simulated server uses scripted agent replies. The 
 
 Open http://localhost:8010, choose `tests/product/fixtures/sales_example.csv` and ask: Which category dropped most in September vs August, and which region drove it?
 
+## Run a saved analysis.py again
+
+Put the downloaded `analysis.py` and your CSV, renamed to `data.csv`, in one empty folder. Open PowerShell there. The script runs in the sandbox image without a network and writes `result.json` and the charts into the folder.
+
+```powershell
+docker run --rm --network none --read-only --tmpfs /tmp -e MPLCONFIGDIR=/tmp -v "${PWD}:/work" --entrypoint python datapilot-sandbox:1 analysis.py data.csv .
+```
+
+The values in `result.json` are the same each time.
+
 ## Offline demonstration
 
 This version shows the interface and the sample. It needs no server, database, Docker or key, only one build.

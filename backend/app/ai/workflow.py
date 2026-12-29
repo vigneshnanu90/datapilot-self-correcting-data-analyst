@@ -5,7 +5,7 @@ from typing import Any, Never
 
 from agent_framework import Case, Default, Executor, WorkflowBuilder, WorkflowContext, handler
 
-from app.ai import prompts, report, verification
+from app.ai import followup, prompts, report, verification
 from app.ai.contracts import MESSAGE_LIMIT, AnalysisSpec
 from app.ai.sandbox import SandboxUnavailable
 from app.ai.team import Stop, Team
@@ -155,7 +155,9 @@ async def execute(job):
     if outcome.code != "ok":
         return failed(outcome.code, outcome.message)
     job.findings = plan_problems + await asyncio.to_thread(verification.result_findings, outcome.result, job.facts)
-    job.text = report.compose(job.facts)
+    done = [AnalysisSpec.model_validate(s) for s in (job.parent or {}).get("specs", ())]
+    question = await asyncio.to_thread(followup.suggest, job.facts, job.rows, job.profile, done)
+    job.text = report.compose(job.facts, question)
     count = len(outcome.result.claims)
     return "ok", f"The script ran and returned {count} values and {len(outcome.result.charts)} charts.", {"claims": count, "findings": job.findings[:40]}, "reviewer"
 

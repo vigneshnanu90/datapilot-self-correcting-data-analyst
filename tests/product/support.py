@@ -34,6 +34,15 @@ SPEC = {"kind": "compare", "measure": MEASURE, "dimension": "category", "contrib
         "baseline": {"start": "2026-08-01", "end": "2026-08-31"}, "current": {"start": "2026-09-01", "end": "2026-09-30"}, "direction": "decrease"}
 
 
+# A second file with other headers, a semicolon, percent signs, a currency, a return, missing cells and other months.
+ORDERS = (FIXTURES / "shop_orders.csv").read_bytes()
+ORDERS_EXPECTED = json.loads((FIXTURES / "shop_orders_expected.json").read_text(encoding="utf-8"))
+ORDERS_QUESTION = "Which department lost the most revenue in May 2026 vs April 2026, and which territory drove it?"
+ORDERS_SPEC = {"kind": "compare", "measure": {"op": "revenue", "value": None, "units": "Qty", "unit_price": "Price Each", "discount": "Rebate"},
+               "dimension": "Department", "contributors": ["Territory"], "filters": [], "date_column": "Sold On",
+               "baseline": {"start": "2026-04-01", "end": "2026-04-30"}, "current": {"start": "2026-05-01", "end": "2026-05-31"}, "direction": "decrease"}
+
+
 def facts_for(spec=SPEC, data=CSV, question=QUESTION):
     profile = intake.describe(data)
     return verification.calculate(intake.records(data, profile), AnalysisSpec.model_validate(spec), profile, question), profile

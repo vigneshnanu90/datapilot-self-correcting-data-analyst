@@ -159,12 +159,10 @@ class Plans(unittest.TestCase):
 class Answers(unittest.TestCase):
     def test_answer_uses_verified_values_only(self):
         facts, _ = facts_for()
-        headline, answer, question = report.compose(facts)
+        headline, answer, _ = report.compose(facts)
         self.assertEqual(headline, "Electronics fell 32.67%.")
         for part in ("7,500", "5,050", "2,450", "South", "91.84%", "not why", "units of the file"):
             self.assertIn(part, answer)
-        self.assertIn("Electronics", question)
-        self.assertEqual(verification.named_months(question), [(9, 2026), (8, 2026)])
 
     def test_currency_comes_from_data_or_question(self):
         self.assertIn("₹7,500", report.compose(facts_for(question=QUESTION + " Amounts are in rupees.")[0])[1])
@@ -181,6 +179,11 @@ class Answers(unittest.TestCase):
         self.assertEqual(heights, [s.values for s in facts.charts[0].series])
         self.assertEqual([report.file_name(c) for c in facts.charts], ["category_trend.png", "region_breakdown.png"])
         self.assertTrue(report.png(facts.charts[0]).startswith(b"\x89PNG"))
+        falling = report.figure(facts.charts[1])
+        falling.canvas.draw()
+        axes = falling.axes[0]
+        self.assertIn("0", [t.get_text() for t in axes.texts])
+        self.assertTrue(all(t.get_window_extent().y1 < axes.title.get_window_extent().y0 for t in axes.texts))
         odd = facts.charts[0].model_copy(update={"title": r"$\frac{1}{0}$ and _x^", "categories": ["$a$", "b" * 90, "c"]})
         self.assertTrue(report.png(odd))
 

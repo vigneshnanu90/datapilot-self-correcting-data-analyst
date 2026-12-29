@@ -1,0 +1,22 @@
+{
+  "drop": {
+    "department": "Garden",
+    "april": 2030.0,
+    "may": 1291.0,
+    "change": -739.0,
+    "percent": -36.403941,
+    "territory": "Coast",
+    "territory_change": -889.0,
+    "territory_percent": 120.2977
+  },
+  "increase": {
+    "department": "Toys",
+    "april": 0.0,
+    "may": 425.0
+  },
+  "top_territory_may": {
+    "territory": "Coast",
+    "revenue": 1248.0,
+    "share": 35.67753
+  }
+}

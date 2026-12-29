@@ -20,7 +20,8 @@ from app.ai.team import ModelPlan
 from app.main import create_app
 from app.services.config import Settings
 
-PRODUCTS = {**SPEC, "dimension": "product", "contributors": ["region"], "filters": [{"column": "category", "value": "Electronics"}]}
+DISCOUNTS = {**SPEC, "dimension": "product", "contributors": [], "filters": [{"column": "category", "value": "Electronics"}], "direction": "increase",
+             "measure": {"op": "mean", "value": "discount", "units": None, "unit_price": None, "discount": None}}
 MISSING = "import sys\nimport pandas as pd\nframe = pd.read_csv(sys.argv[1])\nprint(frame['revenue'].sum())\n"
 SWAP = """
 import json, sys
@@ -35,7 +36,7 @@ path.write_text(json.dumps(result))
 
 def reply(role, message):
     question = re.search(r"Question: (.*)", message)[1]
-    spec = PRODUCTS if question.startswith("Which product in Electronics") else SPEC
+    spec = DISCOUNTS if "average discount" in question else SPEC
     if role == "planner":
         if "forecast" in question.lower():
             return plan_reply(supported=False, explanation="Forecasts are not possible.")

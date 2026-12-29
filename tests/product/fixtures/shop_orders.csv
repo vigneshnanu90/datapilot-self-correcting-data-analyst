@@ -1,0 +1,25 @@
+﻿Sold On;Territory;Department;Brand;Qty;Price Each;Rebate;Client Email
+28-Mar-2026;Coast;Garden;Alder;90;€25.00;0%;shopper01@example.com
+31-Mar-2026;Valley;Kitchen;Birch;40;€35.00;0%;shopper02@example.com
+01-Apr-2026;Coast;Garden;Alder;40;€25.00;0%;shopper03@example.com
+07-Apr-2026;Coast;Garden;Birch;30;€20.00;10%;shopper04@example.com
+12-Apr-2026;Valley;Garden;Alder;10;€25.00;0%;shopper05@example.com
+15-Apr-2026;Highlands;Garden;Cedar;8;€30.00;0%;shopper06@example.com
+18-Apr-2026;Coast;Kitchen;Cedar;25;€12.00;0%;shopper07@example.com
+21-Apr-2026;Valley;Kitchen;Birch;20;€35.00;0%;shopper08@example.com
+24-Apr-2026;Highlands;Office;Alder;6;€150.00;0%;shopper09@example.com
+30-Apr-2026;Highlands;Winter;Cedar;5;€80.00;25%;shopper10@example.com
+01-May-2026;Coast;Garden;Alder;20;€25.00;5%;shopper11@example.com
+05-May-2026;Coast;Garden;Birch;12;€20.00;10%;shopper12@example.com
+09-May-2026;Coast;Garden;Birch;-2;€20.00;0%;shopper13@example.com
+11-May-2026;Valley;Garden;Alder;16;€25.00;0%;shopper14@example.com
+14-May-2026;Highlands;Garden;Cedar;8;€30.00;0%;shopper15@example.com
+16-May-2026;Coast;Kitchen;Cedar;26;€12.00;0%;shopper16@example.com
+19-May-2026;Valley;Kitchen;Birch;15;€35.00;0%;shopper17@example.com
+20-May-2026;Valley;Garden;Alder;n/a;€25.00;0%;shopper18@example.com
+22-May-2026;Highlands;Office;Alder;7;€150.00;10%;shopper19@example.com
+26-May-2026;Coast;Toys;Birch;30;€9.50;0%;shopper20@example.com
+31-May-2026;Valley;Toys;Alder;10;€14.00;0%;shopper21@example.com
+;Coast;Kitchen;Cedar;11;€12.00;0%;shopper22@example.com
+02-Jun-2026;Highlands;Winter;Cedar;60;€80.00;0%;shopper23@example.com
+03-Jun-2026;Coast;Garden;Alder;3;€25.00;0%;shopper24@example.com
