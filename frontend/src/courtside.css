@@ -58,7 +58,7 @@ code{display:block;margin:23px 0;font:clamp(14px,1.07vw,18px)/1.55 t;padding:18p
 .steps button.active:before,.steps button:hover:before{background:#ff803578}
 .stats{margin-top:16px;font:14px t}
 .win{grid-template-columns:50% 1fr}.win article{padding-left:var(--pad)}.win h2{font-size:clamp(70px,7vw,125px)}
-.light,.reportPage,.report,.guide,.workspace{--line:#19191332;--sub:#3b3631;--wash:#21120107;--a:#cd4705;background:#faf3e9;color:#191612}
+.light,.reportPage,.report,.guide,.workspace{--line:#19191332;--sub:#3b3631;--wash:#21120107;--a:#c54405;background:#faf3e9;color:#191612}
 .repair{grid-template-columns:52% 48%;padding:0 3%}
 .repair .film{position:relative;mix-blend-mode:multiply}
 .repair .film img,.repair .film video{object-fit:contain;mask-image:radial-gradient(ellipse closest-side,#000 78%,transparent 106%)}

@@ -60,6 +60,8 @@ Set PYTHONPATH to backend from the repository root.
 
 [docs/configuration.md](docs/configuration.md)
 
+[docs/evidence.md](docs/evidence.md)
+
 [docs/limitations.md](docs/limitations.md)
 
 [docs/running.md](docs/running.md)
@@ -69,6 +71,17 @@ Set PYTHONPATH to backend from the repository root.
 ## Start here
 
 The [Windows guide](docs/running.md) has all commands, including a complete run with simulated agent replies. Live model calls are off by default and cost money when you turn them on.
+
+## How it works
+
+DataPilot uses Microsoft Agent Framework with four roles and at most 12 messages:
+
+1. **Planner** turns the question into a typed plan.
+2. **Coder** writes a Python script with pandas and matplotlib.
+3. **Executor** runs the script in a new Docker container without network or credentials. An error goes back to the Coder.
+4. **Reviewer** checks the result. The server also calculates every value again from the CSV. A difference overrules the model and the work goes back to the Coder.
+
+The user accepts the answer or asks a follow-up question. See [architecture](docs/architecture.md).
 
 ## Example
 
@@ -84,18 +97,25 @@ Files: two PNG charts and analysis.py. On the way, the Executor reported a KeyEr
 
 A second made-up file, [shop_orders.csv](tests/product/fixtures/shop_orders.csv), has other columns, months and a currency. Its [expected answers](tests/product/fixtures/shop_orders_expected.json) are added up without application code.
 
-## Live test
+## Live tests
 
-One analysis was run with a real model, gpt-6-luna, on made-up data on 2026-12-29:
+Two analyses were run with a real model, gpt-6-luna, on made-up data:
 
-- Three model calls: Planner, Coder and Reviewer. Cost: about USD 0.003.
-- The generated script ran in the Docker sandbox and the report was approved.
-- All six values worked out beforehand were correct.
-- Running the saved analysis.py again gave the same 18 values.
+| | First run | Second run |
+|---|---|---|
+| Agent messages | 4 of 12 | 9 of 12 |
+| Errors repaired | None occurred | 2 |
+| Correct values | 18 of 18 | 37 of 37 |
+| Time | 48 s | 91 s |
+| Cost | About USD 0.003 | About USD 0.008 |
 
-The run had no error, so it does not show self-correction with a real model. Self-correction is tested with simulated agent replies and real errors in Docker.
+In the second run the test placed one wrong column name in the first script. The script failed in Docker and the Coder repaired it. Then the Reviewer rejected wrong period labels, a mistake the model had made itself. The Coder corrected that too, and the Reviewer approved. Running the saved analysis.py again gave the same values in both cases.
+
+![Retry after the error in Docker](docs/images/evidence/retry-1.jpg)
+
+Pictures, details and the assignment checklist: [evidence](docs/evidence.md). All other tests use simulated agent replies.
 
 ## Known limits
 
-A single live run does not show how reliable the answers are in general. See [limitations](docs/limitations.md).
+Two live runs with small files do not show how reliable the answers are in general. See [limitations](docs/limitations.md).
 <!-- /public-overview -->
