@@ -14,8 +14,8 @@ class Strict(BaseModel):
 
 
 class Measure(Strict):
-    op: Literal["revenue", "sum", "mean", "count"]
-    value: str | None = Field(description="Number column for sum or mean")
+    op: Literal["revenue", "sum", "sum_abs", "mean", "count"]
+    value: str | None = Field(description="Number column for sum, sum_abs or mean")
     units: str | None = Field(description="Quantity column for revenue")
     unit_price: str | None = Field(description="Price column for revenue")
     discount: str | None = Field(description="Discount fraction column for revenue, if there is one")
@@ -34,6 +34,13 @@ class Filter(Strict):
     value: str
 
 
+class Condition(Strict):
+    """Keeps rows whose number compares as stated. There are no free expressions."""
+    column: str = Field(description="Number column")
+    op: Literal["=", "!=", "<", "<=", ">", ">="]
+    value: float = Field(strict=True, description="Number to compare with. Rates are fractions, so 10% is 0.1")
+
+
 class AnalysisSpec(Strict):
     kind: Literal["compare", "breakdown"]
     measure: Measure
@@ -44,6 +51,9 @@ class AnalysisSpec(Strict):
     baseline: Period | None = Field(description="Earlier period of a comparison")
     current: Period | None = Field(description="Later period of a comparison, or the only period of a breakdown")
     direction: Literal["decrease", "increase", "highest", "lowest"]
+    # Plans stored before these fields existed have no value for them.
+    show: int | None = Field(None, description="The number in a request such as top 5, 0 for all groups or a complete ranking, otherwise null")
+    conditions: list[Condition] | None = Field(None, description="Comparisons of number columns that every used row has to meet, otherwise null")
 
 
 class PlannerOutput(Strict):
@@ -85,6 +95,7 @@ class Series(Strict):
 
 class Chart(Strict):
     id: str = Field(max_length=40)
+    type: Literal["bar", "line"] = "bar"
     title: str = Field(max_length=300)
     x_label: str = Field(max_length=200)
     y_label: str = Field(max_length=200)

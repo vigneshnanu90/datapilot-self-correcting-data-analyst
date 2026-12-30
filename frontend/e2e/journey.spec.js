@@ -66,7 +66,41 @@ test('upload, self-correction, report, acceptance and follow-up',async({page})=>
  await expect(page.locator('.dropzone')).toContainText('Already uploaded')
  for(const [name,width,height] of sizes){await page.setViewportSize({width,height});expect(await fits(page)).toBe(true);await shot(page,name+'-follow-up')}
  await page.getByRole('button',{name:'Run analysis'}).click()
- await expect(page.getByRole('heading',{name:'Earbuds X2 rose by 0.025.'})).toBeVisible({timeout:200000})
+ await expect(page.getByRole('heading',{name:'Earbuds X2 rose by 2.50 percentage points.'})).toBeVisible({timeout:200000})
+ expect(problems).toEqual([])
+})
+
+test('a monthly question shows a ranked table and a trend',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await (await ask(page,'Which month in 2026 had the highest revenue? Rank all months and show the monthly trend.')).click()
+ await expect(page.getByRole('heading',{name:'August 2026 is highest.'})).toBeVisible({timeout:200000})
+ const table=page.getByRole('region',{name:/Revenue by month, 2026, ranked \(all 3\)/})
+ await expect(table.getByRole('columnheader')).toHaveText(['Rank','Month','Revenue','Share'])
+ await expect(table.locator('tbody tr')).toHaveCount(3)
+ await expect(table.locator('tbody tr').first()).toContainText('August 2026')
+ await expect(page.locator('main')).toContainText('no usable rows for January 2026')
+ await expect(page.locator('figure')).toHaveCount(1)
+ for(const [name,width,height] of sizes){
+  await page.setViewportSize({width,height})
+  await expect.poll(()=>page.locator('figure img').evaluate(i=>i.naturalWidth)).toBeGreaterThan(500)
+  expect(await fits(page)).toBe(true);expect(await table.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.scrollHeight<=e.clientHeight)).toBe(true);await shot(page,name+'-months')
+ }
+ expect(problems).toEqual([])
+})
+
+test('tied winners are all named and every row is shown',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'})
+ const file=fileURLToPath(new URL('../../tests/product/fixtures/returns_example.csv',import.meta.url))
+ await (await ask(page,'Which product category had the highest quantity of returned units in 2026? Negative units are returns. Rank all categories.',file)).click()
+ await expect(page.getByRole('heading',{name:'Books, Electronics, Fashion, Home and Sports tie for highest.'})).toBeVisible({timeout:120000})
+ const table=page.getByRole('region',{name:/ranked \(all 5\)/})
+ await expect(table.locator('tbody tr')).toHaveText(['Books','Electronics','Fashion','Home','Sports'].map(c=>`1${c}720.00%`))
+ for(const [name,width,height] of sizes){
+  await page.setViewportSize({width,height})
+  await expect.poll(()=>page.locator('figure img').evaluate(i=>i.naturalWidth)).toBeGreaterThan(500)
+  expect(await fits(page)).toBe(true);expect(await table.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.scrollHeight<=e.clientHeight)).toBe(true);await shot(page,name+'-ties')
+ }
+ // Two rows with the same rank must not share a React key.
  expect(problems).toEqual([])
 })
 

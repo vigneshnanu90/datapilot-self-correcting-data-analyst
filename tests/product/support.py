@@ -60,7 +60,10 @@ def script(spec=SPEC, data=CSV, question=QUESTION):
     plan = AnalysisSpec.model_validate(spec).model_dump(mode="json")
     plan["delimiter"] = profile["delimiter"]
     plan["date_format"] = next((c["format"] for c in profile["columns"] if c["name"] == plan["date_column"]), None)
-    texts = [{k: getattr(c, k) for k in ("id", "title", "x_label", "y_label", "unit")} | {"series": [s.name for s in c.series]} for c in facts.charts]
+    plan["points"] = [c["name"] for c in profile["columns"] if c.get("scale") == "points"]
+    plan["rate"] = facts.rate
+    texts = [{k: getattr(c, k) for k in ("id", "type", "title", "x_label", "y_label", "unit")} | {"series": [s.name for s in c.series]}
+             | ({"categories": c.categories} if c.type == "line" else {"count": len(c.categories)}) for c in facts.charts]
     source = (FIXTURES / "reference_analysis.py").read_text(encoding="utf-8")
     return source.replace("PLAN = {}", f"PLAN = {plan!r}").replace("TEXTS = []", f"TEXTS = {texts!r}")
 

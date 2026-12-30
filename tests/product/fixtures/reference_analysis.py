@@ -22,11 +22,17 @@ def numbers(name):
     percent = text.str.endswith("%", na=False)
     clean = text.str.replace(r"[^0-9.\-]", "", regex=True)
     values = pd.to_numeric(clean)
-    return values.where(~percent, values / 100)
+    return values.where(~percent & (name not in PLAN["points"]), values / 100)
 
 
 for item in PLAN["filters"]:
     frame = frame[frame[item["column"]].str.casefold() == item["value"].casefold()]
+matched = pd.Series(True, index=frame.index)
+for item in PLAN["conditions"] or []:
+    cells, limit = numbers(item["column"]), item["value"]
+    known = cells.notna()
+    meets = {"=": cells == limit, "!=": cells != limit, "<": cells < limit, "<=": cells <= limit, ">": cells > limit, ">=": cells >= limit}[item["op"]]
+    frame, matched = frame[known], (matched & meets)[known]
 used = [n for n in (measure["value"], measure["units"], measure["unit_price"], measure["discount"]) if n]
 if measure["op"] == "revenue":
     amount = numbers(measure["units"]) * numbers(measure["unit_price"])
@@ -36,7 +42,13 @@ elif measure["op"] == "count":
     amount = pd.Series(1.0, index=frame.index)
 else:
     amount = numbers(measure["value"])
-frame["_amount"] = amount
+    if measure["op"] == "sum_abs":
+        amount = amount.abs()
+if measure["op"] == "mean":
+    frame, amount = frame[matched].copy(), amount[matched]
+else:
+    amount = amount.where(matched, 0)
+frame = frame.assign(_amount=amount)
 if PLAN["date_column"]:
     text = frame[PLAN["date_column"]]
     frame["_date"] = pd.to_datetime(text.where(~text.str.lower().isin(MISSING)), format=PLAN["date_format"])
@@ -64,6 +76,7 @@ def between(part):
     return frame[(days >= pd.Timestamp(part["start"])) & (days <= pd.Timestamp(part["end"]))]
 
 
+PLACES = 12 if PLAN["rate"] else 6  # floats differ in the last digits, equal totals still share a rank
 how = "mean" if measure["op"] == "mean" else "sum"
 if PLAN["baseline"]:
     before, after = period(PLAN["baseline"]), period(PLAN["current"])
@@ -77,15 +90,16 @@ if PLAN["baseline"]:
         return table.rename_axis("name").reset_index()
 
     table = compare(old, new, dimension)
-    table["key"] = table["change"] * (1 if PLAN["direction"] == "decrease" else -1)
+    table["key"] = table["change"].round(PLACES) * (1 if PLAN["direction"] == "decrease" else -1)
     table = table.sort_values(["key", "name"], na_position="last").reset_index(drop=True)
+    table["rank"] = table["key"].rank(method="min", na_option="bottom")
     for i, r in table.iterrows():
         g = [(dimension, r["name"])]
         claim("baseline", g, before, "value", r["old"])
         claim("current", g, after, "value", r["new"])
         claim("change", g, both, "value", r["change"])
         claim("pct_change", g, both, "percent", r["change"] / r["old"] * 100 if r["old"] else None, "baseline")
-        claim("rank", g, both, "rank", i + 1)
+        claim("rank", g, both, "rank", r["rank"])
     winner = table.iloc[0]
     tables["trend"] = (table["name"], [table["old"], table["new"]])
     for n, column in enumerate(PLAN["contributors"]):
@@ -105,24 +119,29 @@ else:
     when = period(PLAN["current"]) if PLAN["current"] else "all"
     part = between(PLAN["current"]) if PLAN["current"] else frame
     table = part.groupby(dimension)["_amount"].agg(how).rename("total").rename_axis("name").reset_index()
-    table["key"] = table["total"] * (-1 if PLAN["direction"] == "highest" else 1)
+    table["key"] = table["total"].round(PLACES) * (-1 if PLAN["direction"] == "highest" else 1)
     table = table.sort_values(["key", "name"]).reset_index(drop=True)
+    table["rank"] = table["key"].rank(method="min")
     whole = table["total"].sum()
     for i, r in table.iterrows():
         g = [(dimension, r["name"])]
         claim("total", g, when, "value", r["total"])
-        claim("rank", g, when, "rank", i + 1)
+        claim("rank", g, when, "rank", r["rank"])
         if how == "sum":
             claim("share", g, when, "percent", r["total"] / whole * 100 if whole else None, "total")
-    tables["ranking"] = (table["name"], [table["total"]])
+    tables["ranking"] = tables["trend"] = (table["name"], [table["total"]])
 
 charts = []
 for text in TEXTS:
     names, values = tables[text["id"]]
-    names = list(names[:10])
-    series = [{"name": n, "values": [None if pd.isna(x) else float(x) for x in v[:10]]} for n, v in zip(text["series"], values)]
-    charts.append({**text, "categories": names, "series": series})
-    axes = pd.DataFrame({s["name"]: s["values"] for s in series}, index=names).plot.bar(title=text["title"], rot=20)
+    line = text["type"] == "line"
+    if line:  # calendar order, and a month without rows stays empty
+        values = [pd.Series(list(v), index=list(names), dtype=float).reindex(text["categories"]) for v in values]
+    names = text["categories"] if line else list(names[:text["count"]])
+    series = [{"name": n, "values": [None if pd.isna(x) else float(x) for x in v[:len(names)]]} for n, v in zip(text["series"], values)]
+    charts.append({k: v for k, v in text.items() if k != "count"} | {"categories": names, "series": series})
+    frame_ = pd.DataFrame({s["name"]: s["values"] for s in series}, index=names, dtype=float)
+    axes = frame_.plot(kind=text["type"], title=text["title"], rot=20, **({"marker": "o"} if line else {}))
     axes.set_xlabel(text["x_label"])
     axes.set_ylabel(text["y_label"])
     plt.tight_layout()

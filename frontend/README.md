@@ -39,14 +39,24 @@ window.DataPilot.handleEvent({type:"handoff",from:"planner",to:"coder",message:"
 
 - start begins Planner dribbling in place. No pass occurs before a handoff.
 - handoff follows planner → coder → executor → reviewer. Each player holds possession pending the next event.
-- error from executor to coder plays the block. Set attempt to the one-based retry number.
+- error from executor to coder plays the missed shot, and the Coder takes the rebound. Set attempt to the one-based retry number.
 - rejected from reviewer to coder plays the return. Repeat coder → executor → reviewer.
 - approved from reviewer triggers the dunk, approval and report.
 - failed from any role immediately freezes play, clears queued events and displays message. Restart resets local state and reconnects in live mode. The server owns run creation and replay.
 
 Use lowercase role and event names. The stream accepts plain data messages and named events. Messages are plain text. Normal events queue during playback or pause. Send events in order, with no duplicate transitions. The sample report stays fixed. A live approval needs a report object and opens the live report.
 
-The six video files are raw (14 → 27), feed (27 → 35), block (35 → 27), outlet (35 → 07), back (07 → 27) and score (07 dunk). Floor indicators use timed position tracks and are separate from the video.
+The plays are twelve videos in assets/four, controlled by src/courtEngine.js. Two teams of four are on the court. 14 is the Planner, 27 the Coder, 35 the Executor and 07 the Reviewer.
+
+| Play | Video |
+|---|---|
+| Planner, Coder, Executor and Reviewer hold the ball | point, handle, isolate, post |
+| Planner to Coder, Coder to Executor, Executor to Reviewer | pass, swing, inside |
+| Failed run and the Coder with the rebound | miss, reset |
+| Rejection, back to the Coder | return |
+| Approval and celebration | slam, cheer |
+
+Five still pictures in the same folder replace the videos with reduced motion. The floor light follows timed position tracks and is separate from the video.
 
 
 ## Editing

@@ -8,6 +8,7 @@ import dunk from '../assets/dunk.png'
 import swish from '../assets/swish.png'
 import clips from './clips'
 import './room.css'
+import {createCourt, holds, moves, catches} from './courtEngine'
 const names=['Planner','Coder','Executor','Reviewer']
 const rows=[
  [0,'Read the question','Which category lost the most revenue in September, and which region accounted for most of the drop?','Compare August and September by category, then split the largest fall by region.'],
@@ -28,38 +29,8 @@ function Film({type,playing=true,mutedMotion=false,ended}){
  useEffect(()=>{if(!ref.current)return;ref.current.playbackRate=type==='dunk'?.83:type==='hero'?.78:.96;if(playing&&!mutedMotion)ref.current.play().catch(()=>{});else ref.current.pause()},[playing,mutedMotion])
  return <div className={'film '+type}><img src={{hero,dunk,swish}[type]} alt=""/>{clips[type]&&<video ref={ref} muted playsInline onEnded={ended} aria-hidden='true' disablePictureInPicture preload="auto" src={clips[type]} onPlaying={e=>e.currentTarget.classList.add('live')} onError={e=>e.currentTarget.classList.remove('live')}/>}</div>
 }
-const catches={raw:2.8,feed:2.47,block:2.84,outlet:1.99,back:2.63}
-function positions(clip,t){
- const p=[[54,91,20],[89,58.5,20],[40.5,44,19],[11,59,20],[54,71,28],[57,40,18]]
- function follow(i,...keys){
- let a=keys[0]
- for(const b of keys.slice(1)){
- if(t<=b[0]){const f=Math.max(0,(t-a[0])/(b[0]-a[0]));p[i]=a.slice(1).map((v,k)=>v+(b[k+1]-v)*f);return}
- a=b
- }
- p[i]=a.slice(1)
- }
- if(clip==='raw'||clip==='planner'){
- follow(0,[0,50.8,92,31],[1.44,50.8,92,31],[1.68,48.5,92,26],[1.92,50,91,23],[2.16,55,89,20],[2.44,58.5,87.6,20],[3,59,88,20],[3.62,56,91,20],[3.9,54,91,20])
- follow(4,[0,51,71,29],[1.92,51,71,29],[2.6,54,70,28],[4,54,71,28])
- }
- if(clip==='block'){follow(5,[0,57,40,18],[1.85,53,40,18],[2.8,52,40,18],[4,57,40,18])}
- if(['outlet','reviewer','score','back','scored'].includes(clip)){
- let f=clip==='outlet'?Math.min(1,t/1.7):clip==='back'?Math.max(0,1-t/4):1
- p[2][0]-=3*f;p[1][0]-=f
- }
- if(clip==='score'||clip==='scored'){
- if(clip==='scored')t=4.24
- follow(3,[0,11,59,20],[.36,11,59,20],[.72,14,60,19],[1.08,32,58,22],[1.44,42,59,16],[1.8,43,57,16],[2.5,48,51,17],[3.15,51,50,17],[3.8,51,54,17],[4.24,50,54,17])
- follow(4,[0,54,71,28],[1,57,69,23],[1.6,64,67,19],[2.3,68,69,17],[4.24,68,69,17])
- follow(5,[0,57,40,18],[1.6,62,41,17],[2.55,65,42,16],[4.24,65,42,16])
- follow(2,[0,37.5,44,19],[1.6,35,45,15],[3,34,45,15])
- }
- return p
-}
 let launch,receiver,backlog=[]
 const roles=['planner','coder','executor','reviewer']
-const moves={planner:'raw',coder:'feed',executor:'outlet',reviewer:'back'}
 const accept=e=>e&&['start','handoff','error','rejected','approved','failed'].includes(e.type)
 window.DataPilot={handleEvent(e){
  if(!accept(e))return false
@@ -70,48 +41,30 @@ window.DataPilot={handleEvent(e){
 const plays=[
  ['start',0,0],['handoff',0,1],['handoff',1,2],['error',2,1],['handoff',1,2],['handoff',2,3],['rejected',3,1],['handoff',1,2],['handoff',2,3],['approved',3,3]
 ].map(([type,a,b],i)=>({type,from:roles[a],to:roles[b],attempt:1,i}))
-const roster=['14 Planner','27 Coder','35 Executor','07 Reviewer','5 Guard','6 Post']
+const roster=['14 Planner','27 Coder','35 Executor','07 Reviewer']
 function Room({entry,go,setReport,setLive}){
  const court=useRef(), buttons=useRef({}),[state,set]=use({mode:'Demo',step:0,owner:0,runs:0,fixes:0})
  useEffect(()=>{
- const root=court.current,canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d')
- const tags=[...root.querySelectorAll('.player')]
+ const canvas=court.current.querySelector('canvas')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- const videos={},stills={}
- for(const clip of ['raw','feed','block','outlet','back','score']){
- const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src='./assets/'+clip+'.mp4';videos[clip]=v
- }
- for(let k of roles.concat('scored')){const im=new Image();im.src='./assets/'+k+'.jpg';stills[k]=im}
-
+ const film=createCourt(canvas,reduced,freeze)
  let q=[],active,source,mode,paused,stopped,frame,owner,step,runs,fixes,delay,waiting,score,info,connection,finished,dirty,pose
  const update=()=>set({mode,paused,stopped,owner,step,runs,fixes,score,info,connection,finished,waiting})
- const show=(img,clip,t,alpha=1)=>{
- if(!(img instanceof HTMLVideoElement?img.readyState>=2:img.naturalWidth))return false
- ctx.globalAlpha=alpha;ctx.drawImage(img,0,0,1440,1080);ctx.globalAlpha=1
- const points=positions(clip,t)
- tags.forEach((el,i)=>{
- const [x,y,r]=points[i]
- el.style.left=x+'%';el.style.top=y+'%';el.style.width=r+'%'
- el.classList.toggle('has',i===owner)
- el.classList.toggle('wide',i===0&&r>25);el.classList.toggle('drive',(clip==='score'&&t>1.25)||clip==='scored')
- })
- return true
- }
  function freeze(message){
- stopped=true;paused=true;q=[];active?.v.pause();source?.close();info={heading:'Run stopped',message};update()
+ stopped=true;paused=true;q=[];film.pause();source?.close();info={heading:'Run stopped',message};update()
  }
  function receive(e){
  if(!accept(e))return
  if(mode!=='Live'||(e.type==='start'&&(finished||stopped)))reset(true)
- if(stopped||finished)return
+ if(stopped||finished||score)return
  if(e.type==='failed'){freeze(e.message||'The run stopped.');return}
  if(e.type==='approved'&&!e.report){freeze('The approved result is missing. Restart the stream or run the analysis again.');return}
  q.push(e)
  }
  function reset(live,i=0,stream=false){
- source?.close();source=null;active?.v.pause();active=null;q=[];mode=live?'Live':'Demo';connection='';setLive(!!live)
+ source?.close();source=null;film.clear();active=null;q=[];mode=live?'Live':'Demo';connection='';setLive(!!live)
  paused=stopped=score=finished=false;waiting=true;owner=live?0:plays[i].from===undefined?0:roles.indexOf(plays[i].from)
- pose=roles[owner];dirty=true;delay=0;step=i;runs=[2,4,7].filter(k=>k<i).length;fixes=[3,6].filter(k=>k<i).length
+ pose=holds[owner];dirty=true;delay=0;step=i;runs=[2,4,7].filter(k=>k<i).length;fixes=[3,6].filter(k=>k<i).length
  info=live?{heading:'Ready for tipoff',message:'Waiting for the first agent event.'}:null
  if(!live)q=plays.slice(i)
  else if(stream){
@@ -127,63 +80,98 @@ function Room({entry,go,setReport,setLive}){
  }}
  update()
  }
- function begin(e,continuous=false){
- const start=e.type==='start',reject=e.type==='rejected',error=e.type==='error',approve=e.type==='approved'
- let from=roles.indexOf(e.from??roles[owner]),to=start?0:reject||error?1:approve?3:roles.indexOf(e.to)
- if(!start&&(from!==owner||(!approve&&to!==(error||reject?1:from+1))||((approve||reject)&&from!==3)||(error&&from!==2)||to>3)){freeze('Unexpected handoff. Expected a play from '+names[owner]+'.');return}
- const clip=start?'raw':approve?'score':error?'block':moves[roles[from]],v=videos[clip]
- if(mode==='Demo')step=e.i;else step=start?0:step+1
- if(to===2)runs++
- if(error||reject)fixes++
- if(start){owner=0;runs=fixes=0}
- waiting=false
- const row=rows[Math.min(8,step)]
- info={heading:error?'Retry '+(e.attempt||1):reject?'Review returned':approve?'Final shot':mode==='Demo'&&step!==8?row[1]:names[to]+' working',message:e.message||(mode==='Demo'?(step===8?'The revised chart is back with the Reviewer.':row[2]):''),detail:mode==='Demo'&&step!==8&&!approve?row[3]:'',route:start?'Tipoff':approve?'Reviewer → Basket':names[from]+' → '+names[to]}
- active={e,v,clip,to,start,approve,elapsed:0,begun:false}
- if(!reduced.matches){
- if(!continuous)v.currentTime=0;v.playbackRate=1
- v.play().catch(()=>{if(active?.v===v&&!paused&&v.error)freeze('Cannot load '+clip+'.mp4')})
+ function cue(clip, kind, event, to){
+  canvas.dataset.prev=canvas.dataset.play||''
+  const v=film.play(clip)
+  active={clip,kind,event,to,v,elapsed:0}
+  if(!reduced.matches){
+   const next=kind==='hold'?[moves[owner],...([[],[],['miss'],['slam']][owner])]:
+    kind==='move'?[holds[to],moves[to]]:kind==='slam'?['cheer']:[]
+   if(to===1)next.push('reset')
+   next.forEach(film.load)
+  }
  }
- update()
+ function possession(repeat=false){
+  const clip=owner===1&&(repeat||fixes>0)?'reset':holds[owner]
+  cue(clip,'hold',null,owner)
+  waiting=false
  }
- function end(){
- const {v,to,approve,start,clip}=active,activeReport=active.e.report||null
- v.pause();owner=to;pose=approve?'scored':roles[to];dirty=true
- active=null;waiting=true;delay=mode==='Demo'?(reduced.matches?2300:750):0
- if(approve){setReport(activeReport);score=finished=true;source?.close();q=[];info={heading:'Review approved',message:info.message,route:'Basket made'};delay=2100}
- update()
+ function begin(e){
+  const start=e.type==='start',reject=e.type==='rejected',error=e.type==='error',approve=e.type==='approved'
+  const from=roles.indexOf(e.from??roles[owner]),to=start?0:reject||error?1:approve?3:roles.indexOf(e.to)
+  if(!start&&(from!==owner||(!approve&&to!==(error||reject?1:from+1))||((approve||reject)&&from!==3)||(error&&from!==2)||to>3)){freeze('Unexpected handoff. Expected a play from '+names[owner]+'.');return}
+  if(mode==='Demo')step=e.i;else step=start?0:step+1
+  if(to===2)runs++
+  if(error||reject)fixes++
+  if(start){owner=0;runs=fixes=0}
+  waiting=false
+  const row=rows[Math.min(8,step)]
+  info={heading:error?'Retry '+(e.attempt||1):reject?'Review returned':approve?'Final shot':mode==='Demo'?(step===8?'The revised chart is back with the Reviewer.':row[1]):names[to]+' working',message:e.message||(mode==='Demo'?(step===8?'The revised chart is back with the Reviewer.':row[2]):''),detail:mode==='Demo'&&step!==8&&!approve?row[3]:'',route:start?'Tipoff':approve?'Reviewer → Basket':names[from]+' → '+names[to]}
+  if(start)possession()
+  else cue(approve?'slam':error?'miss':moves[from],approve?'slam':'move',e,to)
+  update()
+ }
+ function finish(){
+  const {kind,event,to}=active
+  film.pause()
+  active=null
+  owner=to
+  if(kind==='slam'){
+   setReport(event.report||null)
+   score=true
+   source?.close()
+   q=[]
+   info={heading:'Review approved',message:event.message,route:'Basket made'}
+   cue('cheer','cheer',null,owner)
+  }else if(kind==='cheer'){
+   finished=true
+   delay=350
+  }else if(kind==='move'){
+   if(reduced.matches){pose=holds[owner];dirty=true}
+   else if(q.length&&owner===2&&fixes>0)begin(q.shift())
+   else possession()
+  }else if(q.length)begin(q.shift())
+  else if(!reduced.matches)possession(true)
+  update()
  }
  let last=performance.now()
  function draw(now){
- frame=requestAnimationFrame(draw)
- const dt=Math.min(100,now-last);last=now
- if(stopped)return
- if(dirty){if(!show(stills[pose],pose,0))return;dirty=false}
- if(paused)return
- if(delay>0){delay-=dt;return}
- if(finished){go('report');return}
- if(!active&&q.length)begin(q.shift())
- if(!active)return
- const a=active,{v,clip,to,start}=a
- a.elapsed+=dt
- if(reduced.matches){v.pause();end();return}
- if(v.error){freeze('Cannot load '+clip+'.mp4');return}
- if(v.readyState<2||v.seeking)return
- const t=v.currentTime
- if(start&&t>=1.32){
- if(q[0]?.type==='handoff'){begin(q.shift(),true);return}
- if(q.length){end();return}
- v.currentTime=0;v.play().catch(()=>{});return
+  frame=requestAnimationFrame(draw)
+  const dt=Math.min(100,now-last);last=now
+  if(stopped||paused)return
+  if(dirty&&film.poster(pose))dirty=false
+  if(delay>0){delay-=dt;return}
+  if(finished){go('report');return}
+  if(!active&&q.length)begin(q.shift())
+  const a=active
+  if(!a)return
+  const {clip,v,kind,to}=a
+  a.elapsed+=dt
+  if(reduced.matches||!v){
+   film.pause()
+   if(kind==='move'&&owner!==to){owner=to;update()}
+   pose=kind==='cheer'?'cheer':holds[owner]
+   dirty=!film.poster(pose)
+   if(a.elapsed>= (mode==='Demo'?1850:700))finish()
+   return
+  }
+  if(v.error){freeze('Cannot load '+clip+'.mp4');return}
+  if(v.readyState<2||v.seeking){if(a.elapsed>30000)freeze('The court video is unavailable. Restart to try again.');return}
+  dirty=false
+  film.paint(clip)
+  if(kind==='move'){
+   // The passing relay goes through 35. The backend repair still goes to Coder.
+   const carrier=v.currentTime>=catches[clip]?to:clip==='return'&&v.currentTime>=1.15?2:owner
+   if(carrier!==owner){owner=carrier;update()}
+  }
+  if(v.ended)finish()
  }
- if(!start&&owner!==to&&t>=catches[clip]){owner=to;update()}
- show(v,clip,t)
- if(v.ended)end()
- }
+
  function toggle(){
  if(stopped)return
  paused=!paused
- if(paused)active?.v.pause()
- else if(active&&!reduced.matches)active.v.play().catch(()=>{})
+ if(paused)film.pause()
+ else if(active)film.resume()
  update()
  }
  function key(e){if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();toggle()}}
@@ -194,7 +182,7 @@ function Room({entry,go,setReport,setLive}){
  backlog.splice(0).forEach(receive)
  window.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide)
  frame=requestAnimationFrame(draw)
- return ()=>{receiver=null;source?.close();cancelAnimationFrame(frame);window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide);Object.values(videos).forEach(v=>{v.pause();v.removeAttribute('src');v.load()})}
+ return ()=>{receiver=null;source?.close();cancelAnimationFrame(frame);window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide);film.dispose()}
  },[entry])
 
  const {mode,owner,step,info,paused,stopped,runs,fixes,score,connection,waiting}=state
@@ -203,7 +191,6 @@ function Room({entry,go,setReport,setLive}){
  <div className="arena"><div className="courtView" ref={court}>
  <canvas width="1440" height="1080" role="img" aria-label={'Half court · '+roster[owner]+' in possession'}/>
  <small className="filmTitle"><i/>Film Room　/　{mode}</small>
- {roster.map((r,i)=><div className={'player p'+i} key={i}><svg viewBox="0 0 100 26" preserveAspectRatio="none"><path d="M 5 8 A 48 12 0 1 0 95 8" fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke"/></svg><span><b>{r.split(' ')[0]}</b>{r.split(' ')[1]}</span></div>)}
  </div></div>
  <article aria-live="polite" key={step+mode+score+stopped}>
  <small><i/>{info?.route||mode}　/　{mode==='Demo'?pad(Math.min(step+1,9))+' of 09':'Live'}</small>

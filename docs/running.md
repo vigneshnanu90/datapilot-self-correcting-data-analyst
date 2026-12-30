@@ -15,6 +15,8 @@ Copy-Item .env.example .env
 
 Open `.env` and pick a password for the local database in the line `POSTGRES_PASSWORD`. The other lines can stay empty.
 
+The first setup downloads several hundred megabytes, mostly packages and Docker images.
+
 ## Start
 
 ```powershell
@@ -60,7 +62,7 @@ Start-Process frontend\offline\dist\index.html
 
 ## Tests
 
-The tests create databases with random names on the configured server and delete them again. They need Docker and the sandbox image.
+Tests with the retail file are skipped unless `DATAPILOT_RETAIL_CSV` names it. The file is not in the repository. The tests create databases with random names on the configured server and delete them again. They need Docker and the sandbox image.
 
 ```powershell
 $env:PYTHONPATH = "backend"

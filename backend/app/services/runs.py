@@ -223,9 +223,11 @@ class RunService:
         with self.sessions() as db:
             items = db.scalars(select(Artifact).where(Artifact.run_id == run.id)).all()
             messages = db.scalars(select(AgentMessage).where(AgentMessage.run_id == run.id).order_by(AgentMessage.seq)).all()
+        # The table was built from the verified values when the run was approved.
+        ranking = next((m.content.get("ranking") for m in messages if m.kind == "approved"), None)
         order = {"trend": 0, "ranking": 0}
         charts = sorted((a for a in items if a.kind == "chart"), key=lambda a: order.get(a.name[:-4].rsplit("_", 1)[-1], 1))
-        return {"run_id": str(run.id), "filename": filename, "headline": run.headline, "answer": run.answer,
+        return {"run_id": str(run.id), "filename": filename, "headline": run.headline, "answer": run.answer, "ranking": ranking,
                 "charts": [{"title": a.title, "url": base + a.name} for a in charts],
                 "script": next((base + a.name for a in items if a.kind == "script"), None),
                 "events": [{"from": m.role, "message": m.summary} for m in messages],
@@ -306,7 +308,7 @@ class RunService:
             raise RuntimeError("The stored CSV changed.")
         p = self.model_plan
         team = Team(p, Ledger(self.sessions, p.name, p.price_input, p.price_output), run_id)
-        return workflow.Job(question=run.question, profile=dataset.column_profile, data=data, csv_path=path, team=team, sandbox=self.sandbox,
+        return workflow.Job(question=run.question, profile=intake.with_scales(data, dataset.column_profile), data=data, csv_path=path, team=team, sandbox=self.sandbox,
                             recorder=Recorder(self, run_id, run.session_id, dataset.original_name), parent=parent)
 
     async def stop(self):

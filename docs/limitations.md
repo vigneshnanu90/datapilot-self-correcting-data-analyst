@@ -1,12 +1,21 @@
 # Limitations
 
-- Two analyses have been run with a live model, gpt-6-luna, on small made-up files. Both reports were approved and all values were correct. This does not show how reliable the answers are in general. See [evidence](evidence.md).
-- In the second run the model repaired two errors. One was placed on purpose by the test, the other was its own mistake. How often a model makes mistakes, and how often it repairs them, has not been measured.
-- All other tests use simulated agent replies. They check the application, not the quality of a model. This includes the 12-message limit, approval by the user and follow-up questions.
-- Supported questions compare two periods or rank groups by revenue, sum, average or count. Forecasts, causes, profit without a profit column and free statistics are refused.
+- Live tests with gpt-6-luna are few: six questions about one synthetic retail file with 14,400 rows, and two runs with small files. All approved reports had correct values. Three more attempts stopped without a report, and the application was changed before those questions passed. This does not show how reliable the answers are in general. See [evidence](evidence.md).
+- The model repaired two mistakes of its own and one error that a test had placed on purpose. How often a model makes mistakes, and how often it repairs them, has not been measured.
+- All other tests use scripted agent replies. They check the application, not the quality of a model. This includes the 12-message limit, approval by the user and follow-up questions.
+- Supported questions compare two periods or rank groups by revenue, sum, absolute sum, average or count. Forecasts, causes, profit without a profit column and free statistics are refused.
 - The plan is compared with month names, column names and direction words in the question. A misunderstanding outside of these words depends on the Reviewer model.
 - One CSV up to 10 MB, 200,000 rows and 60 columns. UTF-8 only. Dates such as 03/04/2026 are refused if day and month cannot be told apart.
 - Without a currency sign in the price column or question, amounts are shown in the units of the file.
+- Rates are calculated as fractions and shown as percentages. The way a column is written has to be clear: a percent sign (10%), a discount or rebate column with fractions (0.10), or a header with percent, pct or % and a value above 1 (10). If a header names a rate and its scale is not clear, the values are shown as they are in the file. A question about percentage points, or revenue that needs such a discount, is then refused with an explanation.
+- A question about months gives a table of all months in rank order and a line chart in calendar order, for up to 60 months. Months without rows are named, stay open in the chart and are not ranked.
+- Other rankings list ten groups. A question can ask for another number or for all, up to 100. A chart shows at most 30 bars and says so in its title, the table is complete. Longer requests are refused, not shortened.
+- Rows can be limited by comparing number columns with fixed numbers (=, !=, <, <=, >, >=), up to four at once and all of them have to hold. Comparing two columns, "or" between conditions and free formulas are not supported.
+- Absolute values can be added up, for example for returned quantities. A group without a matching row counts as zero. For averages it is left out.
+- Equal values share a rank (1, 1, 3), and all groups on rank 1 are named, up to 30 by name. Groups that tie with the last one of a top list are shown too, unless the list would get longer than 100 rows, or 30 without a requested number. The answer then says how many are left out.
+- If every return has the quantity -1, counting and adding up give the same numbers. DataPilot then checks the plan and looks for an absolute value in the script, but it cannot prove from the values that the script would be right for other files.
+- One analysis ranks one column. Top cities and a monthly trend, or the best and the worst five, are two questions. Trends by week or quarter are not supported.
+- The agents stop before the 12-message limit if the same correction keeps coming back. The report then stays unapproved.
 - Shares show where a change happened, not why.
 - The suggested next question is made by rules from columns that this conversation has not used yet. It is a sensible next step, not a judgement about the business. If nothing is left to ask, there is no suggestion.
 - Unfinished analyses fail when the server restarts. They are not repeated, because that could cost money twice.

@@ -12,47 +12,45 @@ For business owners, sales managers and operations heads who work with sales spr
 - Generated code runs only in a locked-down Docker container ([backend/app/ai/sandbox.py](backend/app/ai/sandbox.py))
 - Personal columns are withheld from the model ([backend/app/services/privacy.py](backend/app/services/privacy.py))
 - Hard spending limits per analysis and in total ([backend/app/ai/budget.py](backend/app/ai/budget.py))
+- Rankings with ties, monthly trends, comparisons of two periods, rates in percentage points and number filters ([limits](docs/limitations.md))
 - Film Room that follows the stored agent messages ([frontend/src/app.jsx](frontend/src/app.jsx))
 - Upload, acceptance and follow-up questions ([frontend/src/Workspace.jsx](frontend/src/Workspace.jsx))
 
-![docs/images/report.png](docs/images/report.png)
+![Report of a live analysis with a tie for first place](docs/images/report.png)
 
-![docs/images/film-room.png](docs/images/film-room.png)
+![Film Room, the Coder has the ball](docs/images/film-room.png)
 
 ## Technology
 
 FastAPI, SQLAlchemy + Alembic, React + TypeScript + Vite, PostgreSQL
 
-## Installation
+## Quick start
 
-Use Python 3.12 in a virtual environment. See [backend/requirements.txt](backend/requirements.txt).
+You need Docker Desktop, Python 3.12 and Node.js 22 or newer. These are PowerShell commands for the project folder. The [Windows guide](docs/running.md) explains each step.
 
-    python -m pip install -r backend/requirements.txt
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python -m pip install -r backend\requirements.txt
+npm ci --prefix frontend
+npm run build --prefix frontend
+docker build -t datapilot-sandbox:1 infra\sandbox
+Copy-Item .env.example .env
+```
 
-## Configuration
+Open `.env` and write a password of your choice behind `POSTGRES_PASSWORD=`. Leave the other lines empty. Then start the database and the version with scripted agent replies. It needs no API key and costs nothing:
 
-See [.env.example](.env.example) for required settings.
+```powershell
+docker compose --env-file .env -f infra\compose.yaml up -d --wait
+.\.venv\Scripts\python tests\product\simulated_server.py 8010
+```
 
-## Local development
+Open http://localhost:8010, choose [sales_example.csv](tests/product/fixtures/sales_example.csv) and ask: Which category dropped most in September vs August, and which region drove it?
 
-API entry point [backend/app/main.py](backend/app/main.py)
-
-    python -m uvicorn app.main:app --app-dir backend
-
-## Browser client
-
-Use Node.js 22 with [frontend/package.json](frontend/package.json).
-
-    cd frontend
-    npm ci
-    npm run build
-    npm run dev
+To analyse your own files with a real model, see [configuration](docs/configuration.md). Live model calls are off by default and cost money when you turn them on.
 
 ## Tests
 
-Set PYTHONPATH to backend from the repository root.
-
-    python -m unittest discover -s tests/product -v
+See [Tests](docs/running.md#tests) in the Windows guide.
 
 ## Documentation
 
@@ -67,10 +65,6 @@ Set PYTHONPATH to backend from the repository root.
 [docs/running.md](docs/running.md)
 
 [docs/security.md](docs/security.md)
-
-## Start here
-
-The [Windows guide](docs/running.md) has all commands, including a complete run with simulated agent replies. Live model calls are off by default and cost money when you turn them on.
 
 ## How it works
 
@@ -89,7 +83,7 @@ Input: [sales_example.csv](tests/product/fixtures/sales_example.csv), made-up da
 
 Question: Which category dropped most in September vs August, and which region drove it?
 
-Answer from a run with simulated agent replies. The script, checks and charts are real:
+Answer from a run with scripted agent replies. The script, checks and charts are real:
 
 > **Electronics fell 32.67%.** Electronics had the largest revenue decline: 7,500 in August 2026 to 5,050 in September 2026, down 2,450 (32.67%). By region, South accounted for 2,250 of the 2,450 decline (91.84%). By product, Earbuds X2 accounted for 1,250 of the 2,450 decline (51.02%). These shares show where the change happened, not why. Amounts use the units of the file. Suggested next question: Which product in Electronics had the biggest increase in average discount in September 2026 vs August 2026?
 
@@ -99,23 +93,28 @@ A second made-up file, [shop_orders.csv](tests/product/fixtures/shop_orders.csv)
 
 ## Live tests
 
-Two analyses were run with a real model, gpt-6-luna, on made-up data:
+A real model, gpt-6-luna, was used on made-up data only.
 
-| | First run | Second run |
+**Retail test, 2026-12-30.** Six questions about a synthetic file with 14,400 rows. All six ended in an approved report with correct values:
+
+| Question | Answer | Recorded cost |
 |---|---|---|
-| Agent messages | 4 of 12 | 9 of 12 |
-| Errors repaired | None occurred | 2 |
-| Correct values | 18 of 18 | 37 of 37 |
-| Time | 48 s | 91 s |
-| Cost | About USD 0.003 | About USD 0.008 |
+| City with the highest revenue | Patna, 11,667,181.90 (13.04%) | USD 0.002043 |
+| Largest rise of the average discount | Earbuds X2, 10% to 30%, up 20 percentage points | USD 0.004864 |
+| Best month and trend | November, 13,174,934.60 of 89,439,875.55 | USD 0.002740 |
+| Best region in the fourth quarter | South, 7,261,364.05 (26.14%) | USD 0.002810 |
+| Top products in South, fourth quarter | Smartwatch Lite, 1,230,503.85 (16.95%) | USD 0.002469 |
+| Most returned units by category | Five categories tie with 16 each (20%) | USD 0.002916 |
 
-In the second run the test placed one wrong column name in the first script. The script failed in Docker and the Coder repaired it. Then the Reviewer rejected wrong period labels, a mistake the model had made itself. The Coder corrected that too, and the Reviewer approved. Running the saved analysis.py again gave the same values in both cases.
+Not every question worked at once. Three earlier attempts stopped without a report, and the application was improved before the same questions passed. So this is not a success rate.
 
-![Retry after the error in Docker](docs/images/evidence/retry-1.jpg)
+**The agents corrected themselves** in the discount question: the script of the model had wrong period labels, the check found them, and the Coder fixed them without human help.
 
-Pictures, details and the assignment checklist: [evidence](docs/evidence.md). All other tests use simulated agent replies.
+**Earlier tests.** Two runs with small files. In one of them the test placed a wrong column name in the first script on purpose. The Coder repaired it, and then also repaired a mistake that the model had made itself.
+
+Details, costs and the assignment checklist: [evidence](docs/evidence.md). All other tests use scripted agent replies.
 
 ## Known limits
 
-Two live runs with small files do not show how reliable the answers are in general. See [limitations](docs/limitations.md).
+A few live runs with synthetic files do not show how reliable the answers are in general. See [limitations](docs/limitations.md).
 <!-- /public-overview -->

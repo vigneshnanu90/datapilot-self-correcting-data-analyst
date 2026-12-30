@@ -21,7 +21,7 @@ Planner, Coder and Reviewer are model-backed agents. The Executor is code. It ru
 
 The [workflow](../backend/app/ai/workflow.py) counts all four roles together and stops at 12 messages. Approval on message 12 is valid. An error or rejection on message 12 fails the run.
 
-A value is accepted only with the right metric, group, period, unit and denominator. Rankings and chart data are checked in the same way. An open finding overrules an approval by the Reviewer model and returns the work to the Coder. The answer text and the charts in the report are created by trusted code from the checked values. The downloaded `analysis.py` calculates the same values from your CSV and draws its own charts.
+A value is accepted only with the right metric, group, period, unit and denominator. Rankings, shared ranks and chart data are checked in the same way. An open finding overrules an approval by the Reviewer model and returns the work to the Coder. The answer text and the charts in the report are created by trusted code from the checked values. The downloaded `analysis.py` calculates the same values from your CSV and draws its own charts.
 
 Each message and its event are saved in one transaction. The browser reads saved events, so reconnecting and restarting the playback never calls a model.
 

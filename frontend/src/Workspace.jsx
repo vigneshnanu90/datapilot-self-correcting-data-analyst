@@ -51,6 +51,7 @@ export function Results({report,followUp}){
  return <section className="report setup">
  <small><Check/>Reviewer approved　/　{report.filename}</small>
  <h2>{report.headline}</h2><p>{report.answer}</p>
+ {report.ranking&&<div className="box"><small id="ranking">{report.ranking.title}</small><div className="ranking" tabIndex="0" role="region" aria-labelledby="ranking"><table><thead><tr>{report.ranking.columns.map((c,i)=><th scope="col" key={i}>{c}</th>)}</tr></thead><tbody>{report.ranking.rows.map(r=><tr key={r[1]}>{r.map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody></table></div></div>}
  {report.charts.map((c,i)=><figure className="box" key={i}><small>{c.title}</small><img alt={c.title} src={c.url}/><a download href={c.url}>Download PNG</a></figure>)}
  <details><summary>Agent conversation</summary>{report.events.map((e,i)=><p key={i}><b>{e.from}</b>　{e.message}</p>)}</details>
  <div className="actions"><button className="solid" disabled={accepted&&!!report.run_id} onClick={confirm}><Check/>{accepted?'Accepted':'Accept answer'}</button><button onClick={followUp}>Ask a follow-up</button><a download href={report.script}>analysis.py</a><button onClick={()=>window.print()}><Download/>Print / PDF</button></div>{error&&<p role="alert">{error}</p>}</section>

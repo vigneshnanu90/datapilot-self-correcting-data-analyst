@@ -29,11 +29,18 @@ class ChartLink(BaseModel):
     url: str
 
 
+class Ranking(BaseModel):
+    title: str
+    columns: list[str]
+    rows: list[list[str]]
+
+
 class Report(BaseModel):
     run_id: uuid.UUID
     filename: str
     headline: str
     answer: str
+    ranking: Ranking | None = None
     charts: list[ChartLink]
     script: str
     events: list[dict[str, str]]

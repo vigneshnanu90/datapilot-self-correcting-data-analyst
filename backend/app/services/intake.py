@@ -15,6 +15,11 @@ PAIRS = {"%d/%m/%Y": "%m/%d/%Y", "%d-%m-%Y": "%m-%d-%Y"}
 SYMBOL = r"(?:₹|\$|€|£|Rs\.?|INR|USD|EUR|GBP)"
 NUMBER = re.compile(rf"^(-?)\s*({SYMBOL})?\s*(-?)((?:\d{{1,3}}(?:,\d{{2,3}})*,\d{{3}}|\d+)(?:\.\d+)?|\.\d+)\s*(%)?$", re.I)
 
+# How a number column holds a rate. RATES are certain, and records() turns all of them into fractions.
+RATES = ("fraction", "sign", "points")
+POINTS_HEADER = re.compile(r"(?i)%|pct|percent(?!ile)")
+RATE_HEADER = re.compile(r"(?i)\b(rate|ratio|margin|share)\b")
+
 
 class InvalidCsv(ValueError):
     """The message is shown to the user and holds no cell values."""
@@ -73,6 +78,25 @@ def number(value):
     return amount / 100 if match[5] else amount
 
 
+def discount_header(name):
+    return bool(re.search(r"(?i)discount|rebate", name) and not re.search(r"(?i)amount|value|price", name))
+
+
+def rate_scale(name, values, currency=None):
+    """fraction: 0.10 is 10%. sign: written as 10%. points: 10 is 10%. unclear: could be either. None: not a rate."""
+    if currency:
+        return None
+    if any(v.endswith("%") for v in values):
+        return "sign"
+    if POINTS_HEADER.search(name):
+        # 0.5 below such a header can be half a percent or 50%. Only a value above 1 settles it.
+        largest = max(abs(number(v)) for v in values)
+        return "points" if largest > 1 or not largest else "unclear"
+    if discount_header(name):
+        return "fraction"  # describe_column accepts nothing else
+    return "unclear" if RATE_HEADER.search(privacy.plain(name)) else None
+
+
 def day(value, pattern):
     try:
         return datetime.strptime(value, pattern).date()
@@ -123,11 +147,13 @@ def describe_column(name, cells, lines):
         percent = {bool(NUMBER.match(v)[5]) for v in values}
         if len(percent) > 1 and any(n for n, v in zip(numbers, values) if not v.endswith("%")):
             raise InvalidCsv(f"{label(name)} mixes percentages and plain numbers.")
-        if re.search(r"(?i)discount|rebate", name) and not re.search(r"(?i)amount|value|price", name):
-            if any(not 0 <= n <= 1 for n in numbers):
+        currency = next(iter(symbols), None)
+        scale = rate_scale(name, values, currency)
+        if discount_header(name):
+            if any(not 0 <= n <= (100 if scale == "points" else 1) for n in numbers):
                 raise InvalidCsv(f"{label(name)} needs fractions from 0 to 1, or a percent sign. For example 0.10 or 10%.")
         info["sensitive"] |= all(abs(n) >= 10 ** 9 and n == int(n) for n in numbers)
-        return info | {"type": "number", "currency": next(iter(symbols), None)}
+        return info | {"type": "number", "currency": currency, "scale": scale}
     for kind, hits in (("number", [n is not None for n in numbers]),
                        ("date", [any(day(v, f) for f in FORMATS[:-1]) for v in values])):
         if kind == "date" and all(hits):
@@ -160,8 +186,22 @@ def describe(data):
     return {"rows": len(rows), "delimiter": delimiter, "columns": columns}
 
 
+def with_scales(data, profile):
+    """Add the scale to a profile that was stored before scales existed."""
+    if all("scale" in c for c in profile["columns"] if c["type"] == "number"):
+        return profile
+    header, rows, _, _ = table(decode(data))
+
+    def scaled(c):
+        if c["type"] != "number" or "scale" in c:
+            return c
+        i = header.index(c["name"])
+        return c | {"scale": rate_scale(c["name"], [r[i] for r in rows if r[i].casefold() not in NULLS], c["currency"])}
+    return profile | {"columns": [scaled(c) for c in profile["columns"]]}
+
+
 def records(data, profile):
-    """Typed rows for the independent calculation. Missing cells are None."""
+    """Typed rows for the independent calculation. Missing cells are None, and every known rate is a fraction."""
     header, rows, _, _ = table(decode(data))
     kinds = {c["name"]: c for c in profile["columns"]}
 
@@ -171,7 +211,9 @@ def records(data, profile):
             return None
         if info["type"] == "date":
             return day(value, info["format"])
-        return number(value) if info["type"] == "number" else value
+        if info["type"] == "number":
+            return number(value) / 100 if info.get("scale") == "points" else number(value)
+        return value
     return [{h: cell(h, v) for h, v in zip(header, row)} for row in rows]
 
 

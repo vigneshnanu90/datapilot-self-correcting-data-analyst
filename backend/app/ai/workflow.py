@@ -42,6 +42,7 @@ class Job:
     source: str = ""
     problem: str = ""
     findings: list = field(default_factory=list)
+    rejections: list = field(default_factory=list)
     facts: Any = None
     text: tuple = ()
     stop: Stop | None = None
@@ -69,10 +70,10 @@ class Role(Executor):
             return
         job.count += 1
         last = job.full and kind != "approved"
-        if last:
+        if last and not job.stop:
             job.stop = Stop("message_limit", LIMIT_TEXT)
         event = None
-        if not last and kind not in ("approved", "declined"):
+        if not last and not job.stop and kind not in ("approved", "declined"):
             shown = {"error": "error", "rejected": "rejected"}.get(kind, "handoff")
             attempt = job.failures if kind == "error" else max(1, job.attempts)
             event = {"type": shown, "from": self.id, "to": target, "message": summary[:600], "attempt": attempt}
@@ -154,12 +155,26 @@ async def execute(job):
         raise Stop("sandbox_unavailable", "The Docker sandbox is not available, so no code was run. Start Docker Desktop and build the sandbox image.") from None
     if outcome.code != "ok":
         return failed(outcome.code, outcome.message)
-    job.findings = plan_problems + await asyncio.to_thread(verification.result_findings, outcome.result, job.facts)
+    job.findings = (plan_problems + verification.source_findings(job.source, job.spec)
+                    + await asyncio.to_thread(verification.result_findings, outcome.result, job.facts))
     done = [AnalysisSpec.model_validate(s) for s in (job.parent or {}).get("specs", ())]
     question = await asyncio.to_thread(followup.suggest, job.facts, job.rows, job.profile, done)
     job.text = report.compose(job.facts, question)
     count = len(outcome.result.claims)
     return "ok", f"The script ran and returned {count} values and {len(outcome.result.charts)} charts.", {"claims": count, "findings": job.findings[:40]}, "reviewer"
+
+
+def going_in_circles(job):
+    """True if this rejection was seen before and another round cannot be expected to help."""
+    state = job.spec.model_dump_json(), tuple(sorted(job.findings))
+    same = [i for i, (old, _) in enumerate(job.rejections) if old == state]
+    job.rejections.append((state, job.source))
+    if not same:
+        return False
+    if not job.findings:
+        return True  # The answer follows from the plan alone, so the same verified answer was rejected again.
+    came_back = same[-1] != len(job.rejections) - 2
+    return came_back or job.rejections[same[-1]][1] == job.source or len(same) > 1
 
 
 async def review(job):
@@ -168,11 +183,17 @@ async def review(job):
     content = {"model_decision": out.decision, "findings": job.findings[:40], "feedback": out.feedback[:600]}
     if out.decision == "approved" and not job.findings:
         await publish(job)
-        return "approved", "The values, periods, percentages and charts match an independent recalculation.", content, "reviewer"
+        return "approved", "The values, periods, percentages and charts match an independent recalculation.", content | {"ranking": report.table(job.facts)}, "reviewer"
     # An open finding overrules a model approval.
     text = " ".join(job.findings[:3]) if job.findings else out.feedback.strip() or "The answer does not fit the question."
-    if not job.findings:
-        job.findings = [out.feedback.strip()[:600] or "The answer does not fit the question."]
+    if going_in_circles(job):
+        reason = ("The values passed the independent check, but the Reviewer rejected the same answer twice, and new code cannot change it."
+                  if not job.findings else "The same correction was needed again, so the agents were going in circles.")
+        job.stop = Stop("correction_loop", f"{reason} The analysis was stopped without an approved result. Last objection: {text[:300]}")
+    elif not job.findings:
+        # The Coder must not "repair" values that are right.
+        job.findings = [f"Reviewer: {text[:600]} The values match the independent recalculation, so keep their numbers, units and scale. "
+                        "If the plan does not answer the question, set revised_spec."]
     return "rejected", text, content, "coder"
 
 
@@ -186,7 +207,7 @@ def build(job):
     approved, failed = Finish("approved"), Finish("failed")
 
     def is_(kind):
-        return lambda turn: turn.kind == kind and (kind == "approved" or not job.full)
+        return lambda turn: turn.kind == kind and (kind == "approved" or not job.full and not job.stop)
     return (WorkflowBuilder(start_executor=planner, max_iterations=MESSAGE_LIMIT * 2 + 4)
             .add_switch_case_edge_group(planner, [Case(condition=is_("ok"), target=coder), Default(target=failed)])
             .add_switch_case_edge_group(coder, [Case(condition=is_("ok"), target=executor), Default(target=failed)])

@@ -1,0 +1,26 @@
+order_date,category,product,units,unit_price,discount
+2026-01-05,Books,Product 0,100,10,0.0
+2026-02-05,Books,Product 0,100,10,0.1
+2026-03-05,Books,Product 0,100,10,0.2
+2026-04-05,Books,Product 0,-2,10,0.0
+2026-05-05,Books,Product 0,-5,10,0.1
+2026-01-05,Electronics,Product 1,100,10,0.0
+2026-02-05,Electronics,Product 1,100,10,0.1
+2026-03-05,Electronics,Product 1,100,10,0.2
+2026-04-05,Electronics,Product 1,-2,10,0.0
+2026-05-05,Electronics,Product 1,-5,10,0.1
+2026-01-05,Fashion,Product 0,100,10,0.0
+2026-02-05,Fashion,Product 0,100,10,0.1
+2026-03-05,Fashion,Product 0,100,10,0.2
+2026-04-05,Fashion,Product 0,-2,10,0.0
+2026-05-05,Fashion,Product 0,-5,10,0.1
+2026-01-05,Home,Product 1,100,10,0.0
+2026-02-05,Home,Product 1,100,10,0.1
+2026-03-05,Home,Product 1,100,10,0.2
+2026-04-05,Home,Product 1,-2,10,0.0
+2026-05-05,Home,Product 1,-5,10,0.1
+2026-01-05,Sports,Product 0,100,10,0.0
+2026-02-05,Sports,Product 0,100,10,0.1
+2026-03-05,Sports,Product 0,100,10,0.2
+2026-04-05,Sports,Product 0,-2,10,0.0
+2026-05-05,Sports,Product 0,-5,10,0.1

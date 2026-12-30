@@ -4,7 +4,7 @@ import re
 from datetime import date
 
 from app.ai.contracts import MONTH, AnalysisSpec
-from app.ai.verification import Unsupported, calculate, measure_name, month_label, plan_findings, spec_errors
+from app.ai.verification import Unsupported, calculate, leaders, limits, measure_name, month_label, plan_findings, rates_of, spec_errors
 from app.services import intake
 
 PRODUCT = re.compile(r"(?i)product|item|article|sku|model|brand|service")
@@ -16,7 +16,7 @@ def suggest(facts, rows, profile, earlier=()):
     for spec in candidates(facts, profile):
         if any(answered(spec, d) for d in done):
             continue
-        question = ask(spec)
+        question = ask(spec, rates_of(profile))
         if spec_errors(spec, profile) or plan_findings(question, spec, profile):
             continue
         try:
@@ -35,7 +35,7 @@ def moved(ranked, spec):
 
 def answered(new, old):
     """A narrower filter alone does not make a question new."""
-    if (new.kind, new.measure) != (old.kind, old.measure):
+    if (new.kind, new.measure, new.conditions or []) != (old.kind, old.measure, old.conditions or []):
         return False
     if (new.baseline, new.current) != (old.baseline, old.current):
         return False
@@ -51,18 +51,20 @@ def candidates(facts, profile):
     inside = {"filters": [*(f.model_dump() for f in spec.filters), {"column": spec.dimension, "value": winner}], "contributors": []}
 
     def change(**new):
-        return AnalysisSpec.model_validate({**spec.model_dump(), **new})
-    if spec.kind == "compare" and moved(facts.ranked, spec):
+        return AnalysisSpec.model_validate({**spec.model_dump(), "show": None, **new})
+    # With several winners a closer look at the first one by name would be arbitrary.
+    single = len(leaders(facts)) == 1
+    if spec.kind == "compare" and single and moved(facts.ranked, spec):
         for column in others:
             yield change(dimension=column, **inside)
         for measure, direction in drivers(spec):
             for column in others:
                 yield change(dimension=column, measure=measure, direction=direction, **inside)
             yield change(measure=measure, direction=direction, contributors=[])
-    if spec.kind == "breakdown" and spec.dimension != MONTH:
+    if spec.kind == "breakdown" and single and spec.dimension != MONTH:
         for column in others:
             yield change(dimension=column, **inside)
-    if spec.kind == "breakdown" and spec.dimension == MONTH:
+    if spec.kind == "breakdown" and single and spec.dimension == MONTH:
         year, month = map(int, winner.split("-"))
         for column in others:
             yield change(dimension=column, current=whole(year, month))
@@ -93,10 +95,12 @@ def whole(year, month):
     return {"start": date(year, month, 1), "end": date(year, month, calendar.monthrange(year, month)[1])}
 
 
-def ask(spec):
+def ask(spec, rates=()):
     name = measure_name(spec).lower()
     group = "month" if spec.dimension == MONTH else spec.dimension.replace("_", " ")
     scope = f" in {' and '.join(f.value for f in spec.filters)}" if spec.filters else ""
+    only = limits(spec, rates)
+    scope += f" for rows with {' and '.join(only)}" if only else ""
     if spec.kind == "breakdown":
         when = f" in {month_label(spec.current)}" if spec.current else ""
         return f"Which {group}{scope} had the {spec.direction} {name}{when}?"
